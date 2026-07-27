@@ -1,0 +1,36 @@
+# Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Secrets — env.sh holds live API keys and Modal tokens. Never commit.
+.env
+env.sh
+*.env.sh
+secrets/
+
+# Source corpus archive (large, and redistributable only from the original source)
+archive/
+
+# Data + build artefacts (large; rebuild with scripts/build_index.py)
+data/
+*.npy
+
+# Dev-only screenshot / headless-browser scratch (not part of the app)
+scripts/_*.png
+scripts/_*prof*/
+scripts/_cprof*/
+
+# Model / tool caches
+.cache/
+.pytest_cache/
+.streamlit/secrets.toml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Modal shared-secret scratch file
+.modal_token.txt

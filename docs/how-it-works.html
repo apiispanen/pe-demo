@@ -1,0 +1,323 @@
+<style>
+  :root {
+    /* cool-biased neutrals — chosen, not defaulted */
+    --bg: #f5f8fc;
+    --panel: #ffffff;
+    --panel-2: #eef2f8;
+    --ink: #12202f;
+    --ink-soft: #53627a;
+    --ink-soft: #54637a;
+    --line: #dde5ef;
+    --accent: #2f5bea;          /* the single model call */
+    --accent-soft: #e6ecfd;
+    --accent-ink: #1f47c9;
+    --det: #5f6f86;             /* deterministic / no-LLM tone */
+    --det-soft: #eaeef4;
+    --good: #0f7a5a;
+    --good-soft: #e0f2ea;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    --maxw: 960px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f16;
+      --panel: #131a24;
+      --panel-2: #1b2430;
+      --ink: #e8eef7;
+      --ink-soft: #97a6bc;
+      --line: #253140;
+      --accent: #6d8dff;
+      --accent-soft: #182545;
+      --accent-ink: #a9bdff;
+      --det: #8394ab;
+      --det-soft: #1a2330;
+      --good: #46d0a4;
+      --good-soft: #102a22;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f8fc; --panel: #ffffff; --panel-2: #eef2f8; --ink: #12202f;
+    --ink-soft: #54637a; --line: #dde5ef; --accent: #2f5bea; --accent-soft: #e6ecfd;
+    --accent-ink: #1f47c9; --det: #5f6f86; --det-soft: #eaeef4; --good: #0f7a5a; --good-soft: #e0f2ea;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0f16; --panel: #131a24; --panel-2: #1b2430; --ink: #e8eef7;
+    --ink-soft: #97a6bc; --line: #253140; --accent: #6d8dff; --accent-soft: #182545;
+    --accent-ink: #a9bdff; --det: #8394ab; --det-soft: #1a2330; --good: #46d0a4; --good-soft: #102a22;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 56px 24px 80px; }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-soft); margin: 0 0 14px;
+  }
+  h1 {
+    font-size: clamp(30px, 5vw, 46px); font-weight: 750; letter-spacing: -.025em;
+    line-height: 1.08; margin: 0 0 16px; text-wrap: balance;
+  }
+  h1 .hl { color: var(--accent); }
+  .lede {
+    font-size: clamp(16px, 2.2vw, 19px); color: var(--ink-soft);
+    max-width: 62ch; margin: 0;
+  }
+
+  section { margin-top: 56px; }
+  h2 {
+    font-size: 13px; font-family: var(--mono); text-transform: uppercase;
+    letter-spacing: .12em; color: var(--ink-soft); font-weight: 600;
+    margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+
+  /* ---- thesis callout ---- */
+  .thesis {
+    background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); border-radius: 12px;
+    padding: 22px 24px; font-size: 18px; margin-top: 40px;
+  }
+  .thesis b { color: var(--accent-ink); }
+
+  /* ---- diagram ---- */
+  .flowscroll { overflow-x: auto; padding: 4px 2px 8px; }
+  .flow {
+    display: flex; align-items: stretch; gap: 8px; min-width: min-content;
+  }
+  .node {
+    flex: 1 1 0; min-width: 150px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; padding: 16px 15px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .node .k {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-soft);
+  }
+  .node .t { font-weight: 650; font-size: 15.5px; letter-spacing: -.01em; }
+  .node .d { font-size: 13px; color: var(--ink-soft); }
+  .tag {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 999px; align-self: flex-start; margin-top: 2px;
+  }
+  .tag.det { background: var(--det-soft); color: var(--det); }
+  .tag.one { background: var(--accent); color: #fff; }
+  .node.det { border-top: 2px solid var(--det); }
+  .node.one {
+    border: 1.5px solid var(--accent); background: var(--accent-soft);
+    box-shadow: 0 4px 20px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .node.io { background: var(--panel-2); border-style: dashed; }
+  .arrow {
+    align-self: center; color: var(--ink-soft); flex: 0 0 auto;
+    font-family: var(--mono); font-size: 18px; padding: 0 1px; opacity: .6;
+  }
+  .flowcap {
+    margin-top: 14px; font-size: 13.5px; color: var(--ink-soft);
+    display: flex; gap: 18px; flex-wrap: wrap;
+  }
+  .flowcap span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  .offline {
+    margin-top: 22px; background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: var(--ink-soft);
+  }
+  .offline .chain { font-family: var(--mono); color: var(--ink); margin-top: 4px; font-size: 12.5px; }
+
+  /* ---- stage list ---- */
+  .stage { display: grid; grid-template-columns: 52px 1fr; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .stage:last-child { border-bottom: none; }
+  .stage .num { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stage .num.det { color: var(--det); }
+  .stage h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.015em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .stage h3 .chip { font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; font-weight: 500; }
+  .chip.det { background: var(--det-soft); color: var(--det); }
+  .chip.one { background: var(--accent); color: #fff; }
+  .stage p { margin: 0; color: var(--ink-soft); font-size: 14.5px; max-width: 66ch; }
+  .stage p code { font-family: var(--mono); font-size: .88em; background: var(--panel-2); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+
+  /* ---- payoff cards ---- */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card .ic { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .card h4 { margin: 0 0 6px; font-size: 16px; letter-spacing: -.01em; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--ink-soft); }
+
+  /* ---- numbers strip ---- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .stat { background: var(--panel); padding: 18px 16px; }
+  .stat .v { font-family: var(--mono); font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat .v.accent { color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--ink-soft); margin-top: 3px; }
+
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-soft); font-family: var(--mono); }
+
+  @media (max-width: 680px) {
+    .flow { flex-direction: column; }
+    .arrow { transform: rotate(90deg); align-self: flex-start; margin-left: 24px; }
+    .node { min-width: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .node.one { transition: box-shadow .3s; }
+  }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Filing Intelligence · Architecture</p>
+  <h1>Four steps of plain Python,<br>then <span class="hl">one</span> model call.</h1>
+  <p class="lede">A retrieval system that answers business questions about SEC filings. The trick isn't a bigger model — it's doing everything <em>around</em> the model deterministically, so the single LLM call is spent only on synthesis, and every sentence it writes can be traced back to a filing.</p>
+
+  <div class="thesis">
+    The planner, the retriever, and the prompt builder never touch an LLM. That keeps the answer call — the <b>one</b> API request the whole design is built around — cheap, fast, and fully auditable.
+  </div>
+
+  <!-- ============ DIAGRAM ============ -->
+  <section>
+    <h2>The path of one question</h2>
+    <div class="flowscroll">
+      <div class="flow">
+        <div class="node io">
+          <span class="k">Input</span>
+          <span class="t">Question</span>
+          <span class="d">Plain English, from a logged-in analyst.</span>
+        </div>
+        <span class="arrow">&rarr;</span>
+
+        <div class="node det">
+          <span class="k">Step 01</span>
+          <span class="t">Plan</span>
+          <span class="d">Pick companies, years, sections.</span>
+          <span class="tag det">no LLM</span>
+        </div>
+        <span class="arrow">&rarr;</span>
+
+        <div class="node det">
+          <span class="k">Step 02</span>
+          <span class="t">Retrieve</span>
+          <span class="d">Rank 46k chunks, balance per company.</span>
+          <span class="tag det">no LLM</span>
+        </div>
+        <span class="arrow">&rarr;</span>
+
+        <div class="node det">
+          <span class="k">Step 03</span>
+          <span class="t">Assemble</span>
+          <span class="d">Pack tagged excerpts into one prompt.</span>
+          <span class="tag det">no LLM</span>
+        </div>
+        <span class="arrow">&rarr;</span>
+
+        <div class="node one">
+          <span class="k">Step 04</span>
+          <span class="t">Answer</span>
+          <span class="d">Claude reads only those excerpts and writes a cited answer.</span>
+          <span class="tag one">1 LLM call</span>
+        </div>
+        <span class="arrow">&rarr;</span>
+
+        <div class="node io">
+          <span class="k">Output</span>
+          <span class="t">Cited answer</span>
+          <span class="d">Every claim tagged [S<em>n</em>], plus a full audit.</span>
+        </div>
+      </div>
+    </div>
+    <div class="flowcap">
+      <span><span class="swatch" style="background:var(--det)"></span> Deterministic Python — instant, free, identical every time</span>
+      <span><span class="swatch" style="background:var(--accent)"></span> The single model call — reserved for synthesis</span>
+    </div>
+
+    <div class="offline">
+      <strong style="color:var(--ink)">Built once, offline —</strong> the corpus is indexed ahead of time and deployed to a remote retrieval service, so a question never waits on ingestion.
+      <div class="chain">246 filings &rarr; parse metadata &rarr; section-aware chunking &rarr; 46,464 chunks &rarr; BM25 index &rarr; Modal</div>
+    </div>
+  </section>
+
+  <!-- ============ STAGES ============ -->
+  <section>
+    <h2>What each step actually does</h2>
+
+    <div class="stage">
+      <div class="num det">01</div>
+      <div>
+        <h3>Plan <span class="chip det">deterministic</span></h3>
+        <p>Reads the question and resolves it to filters in plain Python — which companies, which fiscal years, which sections (Item&nbsp;1A for risk, Item&nbsp;7 for MD&amp;A). A conventional stack would ask an LLM to do this; here it's a lookup against the corpus's own metadata, so it's instant, costs nothing, and produces the <em>same</em> plan every time. For a comparison it reserves an equal share of context per company, so a three-way question never quietly becomes a one-company answer.</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="num det">02</div>
+      <div>
+        <h3>Retrieve <span class="chip det">deterministic · remote</span></h3>
+        <p>Ranks all 46,464 filing chunks with <code>BM25</code> keyword scoring, fused by reciprocal rank fusion, then boosts the sections the question is about and demotes boilerplate cover pages. Runs as a service on Modal, so the index is built once and shared rather than rebuilt on every laptop.</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="num det">03</div>
+      <div>
+        <h3>Assemble <span class="chip det">deterministic</span></h3>
+        <p>Packs the top excerpts into one prompt, each labelled <code>[S1]…[Sn]</code> with its ticker, form, fiscal year and section — the metadata the model needs to attribute and date every claim. No model call; just string assembly against a fixed budget.</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="num">04</div>
+      <div>
+        <h3>Answer <span class="chip one">the one LLM call</span></h3>
+        <p>Claude Sonnet is told to use <em>only</em> the supplied excerpts, cite every claim, and flag anything the filings don't cover. This is the single API request the brief requires — enforced in code by a guard that raises if a second call is ever made, and surfaced in the UI as <code>API calls: 1</code>.</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="num det">05</div>
+      <div>
+        <h3>Explain <span class="chip det">deterministic</span></h3>
+        <p>After the answer returns, the system re-checks it: every <code>[Sn]</code> is verified against a real excerpt, per-company coverage is reported so thin evidence is visible, and each excerpt shows the score that put it in the prompt. Trust, then verify — automatically.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WHY ============ -->
+  <section>
+    <h2>Why one call is the whole point</h2>
+    <div class="cards">
+      <div class="card">
+        <div class="ic">Auditable</div>
+        <h4>Every claim traces back</h4>
+        <p>One call, one prompt, a fixed set of excerpts. Any sentence in the answer maps to a filing section in two clicks — the difference between a memo an investment committee trusts and one it can't.</p>
+      </div>
+      <div class="card">
+        <div class="ic">Efficient</div>
+        <h4>Cents, not hours</h4>
+        <p>~13k tokens in, one round trip, a few cents per question — against the two-to-four analyst-hours the same three-company comparison would take by hand.</p>
+      </div>
+      <div class="card">
+        <div class="ic">Grounded</div>
+        <h4>It can't wander off</h4>
+        <p>The model only ever sees what retrieval handed it, so it can't fall back on half-remembered training data. Where the filings are silent, it says so instead of inventing.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ NUMBERS ============ -->
+  <section>
+    <h2>Measured on the real corpus</h2>
+    <div class="stats">
+      <div class="stat"><div class="v">246</div><div class="l">SEC filings, 2022–2025</div></div>
+      <div class="stat"><div class="v">46,464</div><div class="l">indexed chunks</div></div>
+      <div class="stat"><div class="v accent">1</div><div class="l">LLM call per question</div></div>
+      <div class="stat"><div class="v">0</div><div class="l">invalid citations in ~175</div></div>
+      <div class="stat"><div class="v">100%</div><div class="l">entity &amp; evidence recall</div></div>
+    </div>
+  </section>
+
+  <footer>
+    Filing Intelligence — retrieval-augmented answers over SEC EDGAR filings · one auditable LLM call per question
+  </footer>
+</div>

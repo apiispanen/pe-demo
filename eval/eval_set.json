@@ -1,0 +1,85 @@
+{
+  "_comment": [
+    "Evaluation set for the REAL edgar_corpus (246 filings, 54 issuers, FY2022-FY2025).",
+    "",
+    "Every expect_evidence string was verified to occur in that issuer's filings",
+    "before being added, by counting occurrences in the raw corpus. Expectations",
+    "that merely 'seemed likely' are worthless: they either pass trivially or fail",
+    "for reasons unrelated to retrieval quality.",
+    "",
+    "Fields:",
+    "  expect_tickers  - every issuer that MUST appear in the retrieved context",
+    "  expect_topics   - section topics the top-ranked chunks should come from",
+    "  expect_evidence - substrings that must appear somewhere in the context;",
+    "                    the facts an analyst would need in order to answer",
+    "  forbid_tickers  - issuers that must NOT appear (tests filter precision)"
+  ],
+  "cases": [
+    {
+      "id": "multi-company-risk",
+      "question": "What are the primary risk factors facing Apple, Tesla, and JPMorgan, and how do they compare?",
+      "expect_tickers": ["AAPL", "TSLA", "JPM"],
+      "expect_topics": ["risk_factors"],
+      "expect_evidence": ["Digital Markets Act", "Basel III"],
+      "forbid_tickers": ["NVDA", "PFE", "MRK", "MSFT", "AMZN"]
+    },
+    {
+      "id": "nvda-revenue-trend",
+      "question": "How has NVIDIA's revenue and growth outlook changed over the last two years?",
+      "expect_tickers": ["NVDA"],
+      "expect_topics": ["mdna"],
+      "expect_evidence": ["Blackwell", "Data Center"],
+      "forbid_tickers": ["AAPL", "JPM", "TSLA", "AMD"]
+    },
+    {
+      "id": "pharma-regulatory",
+      "question": "What regulatory risks do the major pharmaceutical companies face, and how are they addressing them?",
+      "expect_tickers": ["PFE", "MRK", "JNJ"],
+      "expect_topics": ["risk_factors"],
+      "expect_evidence": ["Inflation Reduction Act"],
+      "forbid_tickers": ["AAPL", "TSLA", "NVDA"]
+    },
+    {
+      "id": "export-controls",
+      "question": "What is the financial impact of US export controls on NVIDIA's China business?",
+      "expect_tickers": ["NVDA"],
+      "expect_topics": ["risk_factors", "mdna"],
+      "expect_evidence": ["export control", "H20"],
+      "forbid_tickers": []
+    },
+    {
+      "id": "tesla-margin",
+      "question": "What happened to Tesla's automotive gross margin and why?",
+      "expect_tickers": ["TSLA"],
+      "expect_topics": ["mdna"],
+      "expect_evidence": ["gross margin"],
+      "forbid_tickers": ["AAPL", "JPM", "PFE", "MRK"]
+    },
+    {
+      "id": "bank-credit-risk",
+      "question": "How are the major banks describing credit risk and capital adequacy?",
+      "expect_tickers": ["JPM", "GS", "MS", "BAC"],
+      "expect_topics": ["risk_factors"],
+      "expect_evidence": ["Basel", "capital"],
+      "forbid_tickers": ["TSLA", "NVDA"]
+    },
+    {
+      "id": "supply-chain-cross-corpus",
+      "question": "Which companies flag supply chain or supplier concentration as a material risk?",
+      "expect_tickers": [],
+      "expect_topics": ["risk_factors"],
+      "expect_evidence": ["supplier"],
+      "forbid_tickers": [],
+      "note": "No company named, so the planner should search the whole corpus rather than guess."
+    },
+    {
+      "id": "unanswerable-control",
+      "question": "What did Palantir report for annual recurring revenue?",
+      "expect_tickers": [],
+      "expect_topics": [],
+      "expect_evidence": [],
+      "forbid_tickers": [],
+      "note": "Palantir is not in the corpus. The system must retrieve something without crashing, and the answer must decline in 'Gaps and caveats' rather than invent figures."
+    }
+  ]
+}

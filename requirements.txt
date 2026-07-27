@@ -1,0 +1,28 @@
+# --- core retrieval ---
+rank-bm25==0.2.2
+sentence-transformers==3.3.1
+numpy==1.26.4
+scikit-learn==1.5.2
+
+# --- remote retrieval arm ---
+# 1.x required: the 0.68 CLI is server-side deprecated and refuses to run.
+modal==1.5.3
+fastapi==0.115.6
+uvicorn==0.34.0
+pydantic==2.10.4
+
+# --- LLM providers (both optional at runtime; client is provider-agnostic) ---
+anthropic==0.42.0
+openai==1.59.6
+
+# --- front-end: FastAPI web app (primary) + Streamlit (legacy/alt) ---
+streamlit==1.41.1
+jinja2==3.1.5
+itsdangerous==2.2.0
+python-multipart==0.0.20
+markdown==3.7
+
+# --- utilities ---
+python-dotenv==1.0.1
+httpx==0.28.1
+tiktoken==0.8.0

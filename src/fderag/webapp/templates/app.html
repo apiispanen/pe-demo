@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>eliza · filing intelligence</title>
+  <script>try{var t=localStorage.getItem('eliza_theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
+</head>
+<body>
+  <div class="app">
+    <!-- ================= TOP NAV ================= -->
+    <header class="topnav">
+      <button class="menu-btn" id="menuBtn" aria-label="Toggle sidebar">☰</button>
+      <a class="topnav-brand" href="/" title="Private Equity Firm × eliza — partnership">
+        <span class="pe-pill" aria-label="Private Equity Firm">
+          <svg class="pe-mark" viewBox="0 0 118 82" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g fill="#141414">
+              <rect x="52" y="40" width="11" height="20" rx="1.5"/>
+              <rect x="67" y="30" width="11" height="30" rx="1.5"/>
+              <rect x="82" y="17" width="11" height="43" rx="1.5"/>
+              <rect x="97" y="5"  width="11" height="55" rx="1.5"/>
+            </g>
+            <g stroke="#141414" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 52 L46 20" stroke-width="9"/>
+              <path d="M35 19 L48 18 L47 31" stroke-width="9"/>
+              <path d="M8 60 Q58 84 112 52" stroke-width="6"/>
+              <path d="M20 69 Q60 85 104 66" stroke-width="3"/>
+            </g>
+          </svg>
+          <span class="pe-word">Private&nbsp;Equity<br>Firm</span>
+        </span>
+        <span class="brand-x" aria-hidden="true">×</span>
+        <img class="brand-logo" src="/static/img/logo.png?v={{ asset_v }}" alt="eliza">
+      </a>
+      <div class="topnav-right">
+        <div class="tn-field">
+          <label for="answerModel">Model</label>
+          <select id="answerModel" {{ '' if model_ready else 'disabled' }}>
+            {% for m in answer_models %}
+            <option value="{{ m.id }}" {{ 'selected' if m.id == current_model else '' }}>{{ m.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="tn-field">
+          <label for="embedModel">Embeddings</label>
+          <select id="embedModel" title="Powers the dense/semantic half of hybrid retrieval. The index is built with the active model; switching requires a re-index.">
+            {% for m in embedding_models %}
+            <option value="{{ m.id }}" {{ 'selected' if m.get('active') else '' }} {{ '' if m.get('active') else 'disabled' }}>{{ m.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="icon-btn" id="themeToggle" title="Toggle light / dark" aria-label="Toggle light or dark mode"></button>
+        <button class="profile-btn" id="profileBtn" title="Profile">
+          <span class="avatar">{{ user.display_name[0] }}</span>
+          <span class="pb-name">{{ user.display_name }}</span>
+        </button>
+        <form method="post" action="/logout" class="tn-logout"><button class="btn btn-ghost" type="submit">Log out</button></form>
+      </div>
+    </header>
+
+    <div class="body">
+      <!-- ================= SIDEBAR ================= -->
+      <aside class="sidebar" id="sidebar">
+        <div class="side-top">
+          <button class="btn btn-primary btn-block" id="newQ">
+            <span class="plus">＋</span> New question
+          </button>
+          <div class="nav">
+            <button class="nav-item active" data-view="ask"><span class="nav-ic">✦</span> Ask</button>
+            <button class="nav-item" data-view="about"><span class="nav-ic">❖</span> Learn</button>
+            <button class="nav-item" data-view="docs"><span class="nav-ic">▤</span> Documents</button>
+          </div>
+        </div>
+
+        <nav class="side-scroll">
+          <div class="side-label">Recent</div>
+          <ul class="history" id="history"></ul>
+          <p class="history-empty" id="historyEmpty">Your questions will appear here.</p>
+        </nav>
+
+        <div class="side-bottom">
+          <div class="corpus" id="corpusCard">
+            {% if facts.get('error') %}
+              <div class="corpus-warn">Index unavailable</div>
+            {% else %}
+              <div class="corpus-row"><span>Corpus</span><b>{{ facts.get('n_docs','?') }} filings</b></div>
+              <div class="corpus-row"><span>Indexed</span><b>{{ facts.get('n_chunks','?') }} chunks</b></div>
+              <div class="corpus-row"><span>Issuers</span><b>{{ facts.get('tickers', {})|length }}</b></div>
+            {% endif %}
+            <div class="corpus-sep"></div>
+            <div class="corpus-row"><span>Retrieval</span><b class="trunc" title="{{ retriever_location }}">{{ 'remote' if 'remote' in retriever_location else 'local' }}</b></div>
+            <div class="corpus-row"><span>Mode</span><b title="BM25 lexical + dense semantic, fused with RRF">{{ 'hybrid' if facts.get('mode') == 'hybrid' else 'BM25' }}</b></div>
+          </div>
+          <div class="made-credit">
+            <span class="made-by">Made by <b>Drew Piispanen</b></span>
+            <button class="aboutme-link" id="aboutmeLink" data-view="aboutme">About Me →</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ================= MAIN ================= -->
+      <main class="main">
+      <div class="askbar" id="askbar">
+        <div class="askfield">
+          <textarea id="q" rows="1" placeholder="Ask about the filings — compare risk factors, track a revenue trend, scan a sector…"></textarea>
+        </div>
+        <div class="askctl">
+          <button class="btn btn-primary" id="ask">Ask <kbd>⌘⏎</kbd></button>
+        </div>
+      </div>
+
+      <div class="main-scroll" id="viewAsk">
+        <!-- welcome -->
+        <section class="welcome" id="welcome">
+          <div class="welcome-inner">
+            <h1>What do you want to know?</h1>
+            <p class="welcome-sub">Grounded answers over {{ facts.get('n_docs','?') }} SEC filings. Every response is produced in a single, auditable model call and cites the filings it drew from.</p>
+            <div class="examples" id="examples">
+              {% for ex in examples %}
+              <button class="example" data-q="{{ ex }}">
+                <span class="example-q">{{ ex }}</span>
+                <span class="example-go">Ask →</span>
+              </button>
+              {% endfor %}
+            </div>
+            <p class="kbd-hint"><kbd>/</kbd> to focus · <kbd>⌘</kbd><kbd>⏎</kbd> to ask · <kbd>⌘</kbd><kbd>K</kbd> new question</p>
+          </div>
+        </section>
+
+        <!-- loading -->
+        <section class="loading" id="loading" hidden>
+          <div class="load-question" id="loadQuestion"></div>
+          <ol class="steps" id="steps">
+            <li data-step="plan"><span class="dot"></span><span class="slabel">Planning</span><span class="sdetail" id="planDetail"></span></li>
+            <li data-step="retrieve"><span class="dot"></span><span class="slabel">Retrieving</span><span class="sdetail"></span></li>
+            <li data-step="read"><span class="dot"></span><span class="slabel">Reading excerpts</span><span class="sdetail"></span></li>
+            <li data-step="write"><span class="dot"></span><span class="slabel">Writing the answer</span><span class="sdetail">one model call</span></li>
+          </ol>
+        </section>
+
+        <!-- error -->
+        <section class="errbox" id="errbox" hidden></section>
+
+        <!-- result -->
+        <section class="result" id="result" hidden>
+          <div class="result-q" id="resultQ"></div>
+
+          <div class="answer-alert" id="answerAlert" hidden></div>
+
+          <div class="trustbar" id="trustbar"></div>
+
+          <article class="answer-card">
+            <div class="answer-actions">
+              <button class="chipbtn" id="copyBtn" title="Copy answer">Copy</button>
+              <button class="chipbtn" id="dlBtn" title="Download as Markdown">Download</button>
+            </div>
+            <div class="answer-body" id="answerBody"></div>
+          </article>
+
+          <div class="inspector">
+            <div class="inspector-head">
+              <span class="inspector-title">Provenance</span>
+              <div class="segmented" id="segmented">
+                <button class="seg active" data-tab="trace">How it worked</button>
+                <button class="seg" data-tab="plan">Plan</button>
+                <button class="seg" data-tab="coverage">Coverage</button>
+                <button class="seg" data-tab="sources">Sources <span id="srcCount"></span></button>
+                <button class="seg" data-tab="audit">Evaluation</button>
+                <button class="seg" data-tab="call">The call</button>
+              </div>
+            </div>
+            <div class="panel active" data-panel="trace" id="tracePanel"></div>
+            <div class="panel" data-panel="plan" id="planPanel"></div>
+            <div class="panel" data-panel="coverage" id="coveragePanel"></div>
+            <div class="panel" data-panel="sources" id="sourcesPanel"></div>
+            <div class="panel" data-panel="audit" id="auditPanel"></div>
+            <div class="panel" data-panel="call" id="callPanel"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= LEARN (value + how it works) ================= -->
+      <div class="main-scroll about" id="viewAbout" hidden>
+        <div class="about-inner">
+          <header class="value-hero">
+            <div class="value-eyebrow">For the investment team</div>
+            <h1>From filing to defensible answer, in one auditable call.</h1>
+            <p>Deal and portfolio teams live in 10-Ks and 10-Qs — but reading them to answer one comparison question burns analyst hours, and a generic chatbot that invents a number is worse than useless in an IC memo. This turns a natural-language question into a <strong>structured, cited answer grounded in the filings</strong>, produced in a single, cost-predictable model call you can audit line by line.</p>
+            <div class="value-cta">
+              <button class="btn btn-primary" data-goto-ask>Try a question →</button>
+              <span class="value-cta-note">e.g. “What are the primary risk factors facing Apple, Tesla, and JPMorgan, and how do they compare?”</span>
+            </div>
+          </header>
+
+          <section class="value-section">
+            <h2>Where it creates value</h2>
+            <div class="vpillars">
+              <div class="vpillar">
+                <div class="vp-ic">⏱</div>
+                <h3>Due-diligence acceleration</h3>
+                <p>A three-company risk comparison an analyst assembles by hand in an afternoon returns in ~30 seconds — every claim linked back to the exact filing section, so the work is a starting point you can trust, not one you have to re-verify from scratch.</p>
+              </div>
+              <div class="vpillar">
+                <div class="vp-ic">⚖</div>
+                <h3>Defensible by construction</h3>
+                <p>Every sentence cites the excerpt it came from; when the corpus doesn't cover a question, the system <em>declines</em> rather than inventing. That's the line between a demo toy and something an investment committee can put its name on.</p>
+              </div>
+              <div class="vpillar">
+                <div class="vp-ic">◆</div>
+                <h3>Predictable economics</h3>
+                <p>One model call per answer — not an open-ended agent loop that silently racks up spend. Cost per question is bounded and forecastable, which is what turns a pilot into a line item finance will approve.</p>
+              </div>
+              <div class="vpillar">
+                <div class="vp-ic">🔒</div>
+                <h3>Your data, your infrastructure</h3>
+                <p>The answer model is one swappable interface — Anthropic, or any OpenAI-compatible endpoint on your own infra (vLLM, on-prem). Confidential filings and, later, your own deal documents never have to leave your environment.</p>
+              </div>
+              <div class="vpillar">
+                <div class="vp-ic">▦</div>
+                <h3>Portfolio-scale comparability</h3>
+                <p>The same engine that compares three companies compares thirty. Ask one question across a sector or a whole portfolio and get a like-for-like, cited read — the cross-company view a stack of PDFs hides.</p>
+              </div>
+              <div class="vpillar">
+                <div class="vp-ic">🔍</div>
+                <h3>Show-your-work transparency</h3>
+                <p>Every answer ships with its plan, its evidence, its scoring, and a live evaluation. Nothing is a black box — which is exactly what a regulated, fiduciary buyer needs before trusting a model near a decision.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="value-section">
+            <h2>Proof, not promises</h2>
+            <p class="value-lede">These are measured on this corpus, not aspirational — reproducible from the eval harness in the repo.</p>
+            <div class="vproof-grid">
+              <div class="vproof-tile">
+                <div class="vp-num">1</div>
+                <div class="vp-k">LLM call per answer</div>
+                <div class="vp-why">Enforced in code &amp; shown on every answer. Bounded, forecastable cost.</div>
+              </div>
+              <div class="vproof-tile">
+                <div class="vp-num">0</div>
+                <div class="vp-k">invalid citations <span class="vp-sub">/ ~175</span></div>
+                <div class="vp-why">Every <code>[S]</code> tag resolves to a real excerpt. No phantom sources.</div>
+              </div>
+              <div class="vproof-tile good">
+                <div class="vp-num">100%</div>
+                <div class="vp-k">fact correctness</div>
+                <div class="vp-why">Verified facts the answer must get right — it does. Faithfulness 0.89 (LLM-judge).</div>
+              </div>
+              <div class="vproof-tile good">
+                <div class="vp-num">0</div>
+                <div class="vp-k">filter leakage</div>
+                <div class="vp-why">No out-of-scope company creeps into a comparison. Answers stay on the names you asked about.</div>
+              </div>
+              <div class="vproof-tile">
+                <div class="vp-num">1/1</div>
+                <div class="vp-k">declines the unknown</div>
+                <div class="vp-why">Asked about a company outside the corpus, it refuses instead of fabricating.</div>
+              </div>
+              <div class="vproof-tile">
+                <div class="vp-num">~0.3s</div>
+                <div class="vp-k">retrieval; answer streams from ~2s</div>
+                <div class="vp-why">Fast enough to feel like a conversation in a live client meeting.</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="value-section vsingle">
+            <h2>Why “one call” is a feature, not a limitation</h2>
+            <p>The constraint sounds restrictive; it's the opposite. Because the answer is a single request, the expensive intelligence moves <em>upstream</em> into deterministic, inspectable code — planning, retrieval, and evidence assembly that never touch a model. The result: the one place a hallucination could enter is small, auditable, and cited; cost per question is fixed; and there's no agent loop to run away with a bill or a wrong turn. Most RAG demos hide many opaque calls behind a chat bubble. This one you can defend to a committee.</p>
+          </section>
+
+          <section class="value-section">
+            <h2>Future state — what a rollout unlocks</h2>
+            <p class="value-lede">The demo answers one question over 246 filings. The same architecture extends in directions a PE firm feels directly.</p>
+            <div class="vroadmap">
+              <div class="vphase">
+                <div class="vphase-tag">Near term</div>
+                <h3>Your documents, alongside the filings</h3>
+                <p>Index CIMs, board decks, and diligence memos next to public filings — the retrieval and citation machinery is document-source-agnostic.</p>
+              </div>
+              <div class="vphase">
+                <div class="vphase-tag">Near term</div>
+                <h3>Portfolio monitoring &amp; new-filing alerts</h3>
+                <p>Every new 10-Q re-runs the pipeline automatically; flag when a holding's risk language shifts on the themes you care about.</p>
+              </div>
+              <div class="vphase">
+                <div class="vphase-tag">Mid term</div>
+                <h3>Cross-portfolio theme intelligence</h3>
+                <p>The knowledge graph already links companies by shared risk (tariffs, rates, drug pricing). Wire it into monitoring to see exposure spread across the book, not one name at a time.</p>
+              </div>
+              <div class="vphase">
+                <div class="vphase-tag">Mid term</div>
+                <h3>Numeric verification layer</h3>
+                <p>Deterministically re-check every figure in an answer against its cited excerpt — closing the one gap the model owns today (arithmetic across sources).</p>
+              </div>
+              <div class="vphase">
+                <div class="vphase-tag">Ongoing</div>
+                <h3>Retrieval that keeps improving</h3>
+                <p>Hybrid semantic search and stronger embedders are one flag away; every change is scored against the eval harness before it ships, so quality only moves up.</p>
+              </div>
+            </div>
+          </section>
+
+          <div class="value-foot">
+            <div>
+              <div class="vf-title">See it work</div>
+              <div class="vf-sub">The best defense of the value is the live answer. Ask one of the panel's own questions.</div>
+            </div>
+            <button class="btn btn-primary" data-goto-ask>Ask a question →</button>
+          </div>
+
+          <!-- ================= transition: value → how it works ================= -->
+          <div class="learn-divider"><span>Under the hood</span></div>
+
+          <header class="about-head">
+            <h1>How this works — and what it knows</h1>
+            <p>The system answers in one model call, but the intelligence is in the deterministic scaffolding around it. Below: how filings are ingested, the query pipeline, the ontology built over the corpus, a retrieval playground that runs with <strong>no model at all</strong>, and a knowledge graph of every issuer.</p>
+          </header>
+
+          <!-- ingestion -->
+          <section class="about-section">
+            <h2>Ingestion <span class="badge-nollm">offline · one-time per corpus update</span></h2>
+            <p class="about-lede">Before any question is asked, each filing is processed once and the index is deployed. Adding more documents re-runs exactly this — no code changes.</p>
+            <div class="pipe">
+              <div class="pipe-node ing"><span class="pk">A</span><span class="pt">Fetch filings</span><span class="ptag">EDGAR .txt</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node ing"><span class="pk">B</span><span class="pt">Parse metadata</span><span class="ptag">ticker · form · FY</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node ing"><span class="pk">C</span><span class="pt">Chunk</span><span class="ptag">section-aware</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node ing"><span class="pk">D</span><span class="pt">Build index</span><span class="ptag">BM25 + dense</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node ing"><span class="pk">E</span><span class="pt">Deploy</span><span class="ptag">Modal</span></div>
+            </div>
+            <div class="ingest-how">
+              <div class="ingest-title">Indexing more documents</div>
+              <ol class="ingest-steps">
+                <li><b>Add filings</b> — drop <code>.txt</code> files into <code>data/edgar_corpus/</code> (each opens with a <code>Ticker:</code>/<code>Filing Date:</code> header), or pull them from EDGAR with <code>scripts/fetch_edgar.py --tickers AAPL MSFT --forms 10-K 10-Q</code>.</li>
+                <li><b>Rebuild the index</b> — <code>python scripts/build_index.py --corpus-dir data/edgar_corpus</code>. New issuers auto-extend the sectors and themes; add any unknown ticker to <code>SECTORS</code> in <code>ontology.py</code> to place it.</li>
+                <li><b>Deploy</b> — <code>modal volume put fde-rag-index data/index/… /</code> then <code>modal deploy modal_app.py</code>. The corpus count, graph, and themes update automatically.</li>
+              </ol>
+            </div>
+          </section>
+
+          <!-- pipeline recap -->
+          <section class="about-section">
+            <h2>The query pipeline</h2>
+            <div class="pipe">
+              <div class="pipe-node det"><span class="pk">01</span><span class="pt">Plan</span><span class="ptag">no LLM</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node det"><span class="pk">02</span><span class="pt">Retrieve</span><span class="ptag">no LLM</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node det"><span class="pk">03</span><span class="pt">Assemble</span><span class="ptag">no LLM</span></div>
+              <span class="pipe-arrow">→</span>
+              <div class="pipe-node one"><span class="pk">04</span><span class="pt">Answer</span><span class="ptag on">1 LLM call</span></div>
+            </div>
+            <p class="about-note">Steps 1–3 are plain Python over the corpus metadata. The retrieval playground below is exactly step 2, exposed on its own.</p>
+          </section>
+
+          <!-- ontology schema -->
+          <section class="about-section">
+            <h2>The ontology</h2>
+            <p class="about-lede">Every chunk carries metadata that, taken together, forms a real schema over the corpus. This is derived from the filings — not inferred by a model.</p>
+            <div class="schema" id="schema"></div>
+          </section>
+
+          <!-- retrieval playground -->
+          <section class="about-section">
+            <h2>Retrieval playground <span class="badge-nollm">hybrid · deterministic · no model runs</span></h2>
+            <p class="about-lede">Type a query and watch the <strong>hybrid retriever</strong> rank filing excerpts — lexical <strong>BM25</strong> and dense <strong>semantic</strong> similarity, fused with Reciprocal Rank Fusion. It's the same engine that feeds the answer call, with the LLM removed, so you see exactly what the model would be handed. Each result shows its BM25 rank <em>and</em> its dense rank in the scoring breakdown.</p>
+            <div class="search-bar">
+              <input type="text" id="searchInput" placeholder="e.g. export controls affecting chipmakers, or Basel III capital requirements…">
+              <button class="btn btn-primary" id="searchBtn">Search</button>
+            </div>
+            <div class="search-plan" id="searchPlan"></div>
+            <div class="search-results" id="searchResults"></div>
+          </section>
+
+          <!-- cross-cutting themes -->
+          <section class="about-section">
+            <h2>Cross-cutting risk themes</h2>
+            <p class="about-lede">Sectors partition the companies; <em>themes</em> cut across them. Each is detected deterministically from the filing text and linked to a company only where it is a concentrated, recurring disclosure — not a passing mention. Click one to light up every issuer that faces it on the graph below.</p>
+            <div class="themes" id="themes"></div>
+          </section>
+
+          <!-- knowledge graph -->
+          <section class="about-section">
+            <h2>Knowledge graph</h2>
+            <p class="about-lede">Every issuer in the corpus. Switch <b>Sectors → Themes</b> to redraw the network by shared risk instead of industry — the relationships a sector view hides. Drag to explore, scroll to zoom, click a company for its detail. <span id="graphModeHint" style="color:var(--accent-ink)"></span></p>
+            <div class="graph-wrap">
+              <div class="graph-toolbar">
+                <div class="legend" id="legend"></div>
+                <div class="graph-actions">
+                  <span class="graph-note" id="graphNote" hidden></span>
+                  <div class="graph-modes">
+                    <button class="gmode active" data-mode="sectors">Sectors</button>
+                    <button class="gmode" data-mode="themes">Themes</button>
+                  </div>
+                  <button class="chipbtn" id="graphReset">Reset view</button>
+                </div>
+              </div>
+              <div class="graph-stage">
+                <canvas id="graph"></canvas>
+                <div class="graph-detail" id="graphDetail" hidden></div>
+                <div class="graph-tip" id="graphTip" hidden></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ================= PROFILE ================= -->
+      <div class="main-scroll profile" id="viewProfile" hidden>
+        <div class="profile-inner">
+          <div class="profile-head">
+            <span class="profile-avatar">{{ user.display_name[0] }}</span>
+            <div>
+              <h1>{{ user.display_name }}</h1>
+              <div class="profile-sub">@{{ user.username }} · Analyst</div>
+            </div>
+          </div>
+
+          <section class="profile-card">
+            <h2>Account</h2>
+            <div class="kv2"><span>Username</span><b>{{ user.username }}</b></div>
+            <div class="kv2"><span>Role</span><b>Analyst</b></div>
+            <div class="kv2"><span>Session</span><b class="ok">Active</b></div>
+          </section>
+
+          <section class="profile-card">
+            <h2>Preferences</h2>
+            <div class="pref">
+              <label for="budget">Excerpts per answer</label>
+              <input type="range" id="budget" min="6" max="60" step="2" value="24">
+              <div class="pref-meta"><b id="budgetVal">24</b> filing excerpts are sent to the model per question — more context, higher cost.</div>
+            </div>
+            <div class="kv2"><span>Answer model</span><b id="prefModel">{{ current_model }}</b></div>
+            <div class="kv2"><span>Embeddings</span><b>BGE-small v1.5 · 384-d</b></div>
+            <div class="kv2"><span>Retrieval</span><b>{{ 'Remote (Modal)' if 'remote' in retriever_location else 'Local' }}</b></div>
+          </section>
+
+          <form method="post" action="/logout"><button class="btn btn-ghost">Sign out</button></form>
+        </div>
+      </div>
+
+      <!-- ================= ABOUT ME ================= -->
+      <div class="main-scroll aboutme" id="viewAboutMe" hidden>
+        <div class="aboutme-inner">
+          <header class="aboutme-head">
+            <span class="aboutme-photo" id="aboutmePhoto" data-initials="DP">
+              <img src="/static/img/drew.png?v={{ asset_v }}" alt="Drew Piispanen"
+                   onerror="this.remove();this.parentNode.classList.add('noimg')">
+            </span>
+            <div class="aboutme-id">
+              <div class="aboutme-eyebrow">About the maker</div>
+              <h1>Drew Piispanen</h1>
+              <div class="aboutme-role">Senior Platform Engineer · AI Infrastructure · LLMOps</div>
+              <div class="aboutme-links">
+                <a href="https://github.com/apiispanen" target="_blank" rel="noopener">github.com/apiispanen</a>
+                <span class="dot-sep">·</span>
+                <a href="https://github.com/kamiwaza-drew" target="_blank" rel="noopener">github.com/kamiwaza-drew</a>
+                <span class="dot-sep">·</span>
+                <a href="https://linkedin.com/in/drew-piispanen" target="_blank" rel="noopener">linkedin</a>
+                <span class="dot-sep">·</span>
+                <a href="mailto:drew@dolphinstudios.co">drew@dolphinstudios.co</a>
+              </div>
+            </div>
+          </header>
+
+          <div class="aboutme-body">
+            <p>I'm an engineer and builder who works at the intersection of AI infrastructure and product — but the path there wasn't a straight line, and that's the point. I studied analytics and IT management at Babson, spent years in data strategy, supply chain, and operations (scaling procurement and logistics through multi-market launches), and founded a couple of companies along the way, including an industrial-machinery marketplace and <strong>Dolphin Studios</strong>, an AI development studio I ran delivering production GenAI applications. Being an operator, a founder, and an engineer at different points is how I approach systems now: end to end, with an eye on the business the software actually serves.</p>
+            <p>These days I focus on the machinery that makes production AI trustworthy — retrieval, evaluation, agent scaffolding, and the deployment and telemetry work that gets it running in real environments — and I recently earned a Master of Information and Data Science from UC Berkeley. This filing-intelligence demo is mine end to end: deterministic planning and retrieval over SEC filings feeding a single, auditable model call, built to show its work rather than hide it. I like problems where correctness has to be provable, not just plausible.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= DOCUMENTS ================= -->
+      <div class="main-scroll docs" id="viewDocs" hidden>
+        <div class="docs-inner">
+          <header class="docs-head">
+            <h1>Documents</h1>
+            <p>Upload 10-K / 10-Q filings as <code>.txt</code>. Each is parsed exactly as the corpus loader would — issuer, form, fiscal year, and how it chunks — so you can review before indexing. <span class="docs-corpus" id="docsCorpus"></span></p>
+          </header>
+
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept=".txt,text/plain" multiple hidden>
+            <div class="dz-icon">⤒</div>
+            <div class="dz-main">Drop <code>.txt</code> filings here, or <span class="dz-link">browse</span></div>
+            <div class="dz-sub">Each file should open with a <code>Ticker:</code> / <code>Filing Date:</code> header (EDGAR export format). Up to 20 at a time.</div>
+          </label>
+
+          <div class="docs-status" id="docsStatus" hidden></div>
+
+          <div id="stagedWrap" hidden>
+            <div class="docs-section-label">Staged uploads · <span class="muted">parsed, not yet indexed</span></div>
+            <div class="docs-list" id="docsList"></div>
+          </div>
+
+          <div class="docs-section-label" style="margin-top:26px">
+            Indexed corpus <span id="corpusCount" class="muted"></span>
+            <input type="text" id="corpusFilter" class="corpus-filter" placeholder="Filter by ticker, form, year…">
+          </div>
+          <div class="corpus-list" id="corpusList"></div>
+
+          <div class="ingest-how" style="margin-top:22px">
+            <div class="ingest-title">Making uploads searchable</div>
+            <p style="font-size:13.5px;color:var(--ink-soft);margin:0 0 6px">Uploaded files are staged and parsed here for review. To fold them into the live index the ingestion pipeline runs offline — same three steps as the <b>Learn</b> tab:</p>
+            <ol class="ingest-steps" style="margin-top:6px">
+              <li>Move the reviewed files into <code>data/edgar_corpus/</code></li>
+              <li><code>python scripts/build_index.py --corpus-dir data/edgar_corpus</code></li>
+              <li><code>modal deploy modal_app.py</code> — the corpus count, graph and themes update automatically</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="hovercard" id="hovercard" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script id="bootstrap" type="application/json">
+    {
+      "examples": {{ examples|tojson }},
+      "facts": {{ facts|tojson }},
+      "retriever": {{ retriever_location|tojson }},
+      "model": {{ model|tojson }},
+      "modelReady": {{ 'true' if model_ready else 'false' }}
+    }
+  </script>
+  <canvas id="dpr-probe" hidden></canvas>
+  <script src="/static/app.js?v={{ asset_v }}"></script>
+</body>
+</html>
